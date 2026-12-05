@@ -47,6 +47,14 @@ namespace TqkLibrary.AudioCapture.Streams
             }
         }
 
+        /// <summary>
+        /// Stops capture and frees the native context when the caller forgot to Dispose; otherwise IAudioClient leaks and keeps capturing.
+        /// </summary>
+        ~AudioCaptureStream()
+        {
+            Dispose(false);
+        }
+
         public override bool CanRead => !_disposed;
         public override bool CanSeek => false;
         public override bool CanWrite => false;

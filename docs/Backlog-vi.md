@@ -2,12 +2,12 @@
 
 Mục `[Cao]` xếp đầu. Xử lý xong mục nào thì xoá mục đó trong cùng commit với bản sửa.
 
-### [Vừa] `AudioCaptureStream` không có finalizer
+### [Thấp] Lớp public `BaseAudioNative` không được dùng
 
-- **Vấn đề**: stream giữ `IntPtr` native nhưng không có finalizer hay `SafeHandle`, nên quên `Dispose` là rò `IAudioClient` (và capture vẫn chạy). Lớp `BaseAudioNative` có finalizer nhưng không được lớp nào dùng. (Phần đua Dispose/Read đã sửa bằng lock.)
-- **Vị trí**: `TqkLibrary.AudioCapture/Streams/AudioCaptureStream.cs:11`, `TqkLibrary.AudioCapture/BaseAudioNative.cs:9-64`.
-- **Vì sao**: rò tài nguyên native và capture chạy ngầm khi caller quên `Dispose`. Nên thêm finalizer/`SafeHandle`, và xoá/dùng lại `BaseAudioNative`.
-- **Ngày ghi**: 2026-11-30.
+- **Vấn đề**: `BaseAudioNative` (kèm delegate `ReleaseNative`) là lớp public có finalizer nhưng không lớp nào kế thừa. Rò context khi quên `Dispose` đã được chặn bằng finalizer riêng của `AudioCaptureStream`.
+- **Vị trí**: `TqkLibrary.AudioCapture/BaseAudioNative.cs:8-64`.
+- **Vì sao**: code chết trong API công khai; xoá là breaking change nên cần user quyết (xoá ở bản major, hoặc đánh `[Obsolete]` trước).
+- **Ngày ghi**: 2026-12-06.
 
 ### [Thấp] Đọc bằng polling thay vì event-driven
 
