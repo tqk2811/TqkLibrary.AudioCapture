@@ -11,6 +11,14 @@ namespace TqkLibrary.AudioCapture.Streams
     public class AudioCaptureStream : Stream
     {
         private IntPtr _ptrContext;
+        /// <summary>
+        /// Serializes native calls on <see cref="_ptrContext"/> so Dispose cannot free the context while Capture_Read runs on another thread.
+        /// </summary>
+        private readonly object _lock = new object();
+        /// <summary>
+        /// Set before taking <see cref="_lock"/> in Dispose so pending read loops exit without waiting.
+        /// </summary>
+        private volatile bool _disposed;
         public AudioFormat Format { get; }
 
         public AudioFormatTag FormatTag => Format.FormatTag;
@@ -39,7 +47,7 @@ namespace TqkLibrary.AudioCapture.Streams
             }
         }
 
-        public override bool CanRead => _ptrContext != IntPtr.Zero;
+        public override bool CanRead => !_disposed;
         public override bool CanSeek => false;
         public override bool CanWrite => false;
         public override long Length => throw new NotSupportedException();
@@ -52,7 +60,7 @@ namespace TqkLibrary.AudioCapture.Streams
 
         /// <summary>
         /// Reads captured audio bytes. Blocks until at least one byte is available.
-        /// Returns 0 only when capture has stopped (stream disposed or device lost), following the <see cref="Stream"/> end-of-stream convention.
+        /// Returns 0 only when capture has stopped (stream disposed or device lost, including a Dispose from another thread while waiting), following the <see cref="Stream"/> end-of-stream convention.
         /// </summary>
         public override int Read(byte[] buffer, int offset, int count)
         {
@@ -89,7 +97,7 @@ namespace TqkLibrary.AudioCapture.Streams
 
         private void ValidateReadArgs(byte[] buffer, int offset, int count)
         {
-            if (_ptrContext == IntPtr.Zero) throw new ObjectDisposedException(nameof(AudioCaptureStream));
+            if (_disposed) throw new ObjectDisposedException(nameof(AudioCaptureStream));
             if (buffer == null) throw new ArgumentNullException(nameof(buffer));
             if (offset < 0 || count < 0 || offset + count > buffer.Length) throw new ArgumentOutOfRangeException();
         }
@@ -97,9 +105,14 @@ namespace TqkLibrary.AudioCapture.Streams
         /// <returns>Bytes read (&gt; 0), 0 when no data yet, -1 when capture ended.</returns>
         private int TryReadNative(byte[] target, int count)
         {
-            IntPtr ctx = _ptrContext;
-            if (ctx == IntPtr.Zero) return -1;
-            return NativeMethods.Capture_Read(ctx, target, count);
+            if (_disposed) return -1;
+            // Capture_Read never blocks, so the lock is held only briefly; the poll wait happens outside it.
+            lock (_lock)
+            {
+                IntPtr ctx = _ptrContext;
+                if (_disposed || ctx == IntPtr.Zero) return -1;
+                return NativeMethods.Capture_Read(ctx, target, count);
+            }
         }
 
         private static int CompleteRead(int read, byte[] target, byte[] buffer, int offset)
@@ -119,11 +132,15 @@ namespace TqkLibrary.AudioCapture.Streams
 
         protected override void Dispose(bool disposing)
         {
-            if (_ptrContext != IntPtr.Zero)
+            _disposed = true;
+            lock (_lock)
             {
-                NativeMethods.Capture_Stop(_ptrContext);
-                NativeMethods.Capture_Free(ref _ptrContext);
-                _ptrContext = IntPtr.Zero;
+                if (_ptrContext != IntPtr.Zero)
+                {
+                    NativeMethods.Capture_Stop(_ptrContext);
+                    NativeMethods.Capture_Free(ref _ptrContext);
+                    _ptrContext = IntPtr.Zero;
+                }
             }
             base.Dispose(disposing);
         }

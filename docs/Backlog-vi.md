@@ -9,11 +9,11 @@ Mục `[Cao]` xếp đầu. Xử lý xong mục nào thì xoá mục đó trong 
 - **Vì sao**: `Capture_GetFormat` trả sai thì đọc các giá trị `out` chưa gán; hàm `Get*Id/Name` trả sai thì đọc buffer cũ của phần tử trước. Sửa bằng `[return: MarshalAs(UnmanagedType.I1)]` hoặc đổi native sang `BOOL`.
 - **Ngày ghi**: 2026-11-30.
 
-### [Vừa] `AudioCaptureStream` không có finalizer và không chống đua Dispose/Read
+### [Vừa] `AudioCaptureStream` không có finalizer
 
-- **Vấn đề**: stream giữ `IntPtr` native nhưng không có finalizer hay `SafeHandle`, nên quên `Dispose` là rò `IAudioClient` (và capture vẫn chạy). Ngoài ra `Dispose` ở một thread trong khi thread khác đang `Read` sẽ `delete` context mà native vẫn đang dùng (use-after-free). Lớp `BaseAudioNative` có finalizer nhưng không được lớp nào dùng.
-- **Vị trí**: `TqkLibrary.AudioCapture/Streams/AudioCaptureStream.cs:11,76-85`, `TqkLibrary.AudioCapture/BaseAudioNative.cs:9-64`.
-- **Vì sao**: luồng đọc audio thường chạy ở thread riêng và bị dừng từ UI thread, nên kịch bản đua này dễ gặp. Nên dùng `SafeHandle` (đếm tham chiếu chặn giải phóng khi đang gọi) hoặc lock, và xoá/dùng lại `BaseAudioNative`.
+- **Vấn đề**: stream giữ `IntPtr` native nhưng không có finalizer hay `SafeHandle`, nên quên `Dispose` là rò `IAudioClient` (và capture vẫn chạy). Lớp `BaseAudioNative` có finalizer nhưng không được lớp nào dùng. (Phần đua Dispose/Read đã sửa bằng lock.)
+- **Vị trí**: `TqkLibrary.AudioCapture/Streams/AudioCaptureStream.cs:11`, `TqkLibrary.AudioCapture/BaseAudioNative.cs:9-64`.
+- **Vì sao**: rò tài nguyên native và capture chạy ngầm khi caller quên `Dispose`. Nên thêm finalizer/`SafeHandle`, và xoá/dùng lại `BaseAudioNative`.
 - **Ngày ghi**: 2026-11-30.
 
 ### [Vừa] Gói có cờ `DATA_DISCONTINUITY` bị ghi đè bằng im lặng
