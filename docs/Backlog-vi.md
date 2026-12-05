@@ -23,13 +23,6 @@ Mục `[Cao]` xếp đầu. Xử lý xong mục nào thì xoá mục đó trong 
 - **Vì sao**: sau mỗi lần glitch là mất thêm một gói audio thật.
 - **Ngày ghi**: 2026-11-30.
 
-### [Thấp] Buffer WASAPI chỉ 20ms trong khi đọc theo kiểu poll
-
-- **Vấn đề**: `Initialize` dùng `hnsBufferDuration = 200000` (20ms) và không dùng event callback. Consumer poll chậm hơn khoảng 20ms (GC, ghi file) là buffer tràn và mất dữ liệu.
-- **Vị trí**: `TqkLibrary.AudioCapture.Native/AudioCapture.cpp:110,138`.
-- **Vì sao**: nên tăng buffer (vd 100-200ms) hoặc chuyển sang chế độ event.
-- **Ngày ghi**: 2026-11-30.
-
 ### [Thấp] `CoInitializeEx` mỗi lần gọi mà không `CoUninitialize`
 
 - **Vấn đề**: `EnsureCoInitialized` được gọi ở đầu mọi hàm Create/Start, nhưng không có lần `CoUninitialize` tương ứng (`CoUninitializeIfStarted` không được dùng).

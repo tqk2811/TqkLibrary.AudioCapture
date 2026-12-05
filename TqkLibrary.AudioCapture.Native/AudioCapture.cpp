@@ -107,7 +107,7 @@ void* Capture_StartEndpoint(const wchar_t* deviceId, int formatTag, int channels
 			// Auto convert from device native format to our requested PCM format
 			streamFlags |= AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
 		}
-		REFERENCE_TIME hnsBufferDuration = 200000; // 20ms buffer
+		REFERENCE_TIME hnsBufferDuration = 2000000; // 200ms buffer: headroom for coarse poll intervals (Sleep(1) is ~15.6ms by default)
 		hr = ctx->pAudioClient->Initialize(AUDCLNT_SHAREMODE_SHARED, streamFlags, hnsBufferDuration, 0, ctx->pFormat, NULL);
 		if (FAILED(hr))
 			goto end;
@@ -135,7 +135,7 @@ void* Capture_StartProcess(int processId, int formatTag, int channels, int sampl
 	if (FAILED(EnsureCoInitialized()))
 		return nullptr;
 
-	REFERENCE_TIME hnsBufferDuration = 200000; // 20ms buffer
+	REFERENCE_TIME hnsBufferDuration = 2000000; // 200ms buffer: headroom for coarse poll intervals (Sleep(1) is ~15.6ms by default)
 
 	AUDIOCLIENT_ACTIVATION_PARAMS params = { };
 	params.ActivationType = AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK;
