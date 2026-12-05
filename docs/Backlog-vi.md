@@ -2,13 +2,6 @@
 
 Mục `[Cao]` xếp đầu. Xử lý xong mục nào thì xoá mục đó trong cùng commit với bản sửa.
 
-### [Cao] `Capture_Read` làm mất dữ liệu khi buffer nhỏ hơn gói
-
-- **Vấn đề**: `Capture_Read` lấy cả gói bằng `GetBuffer`, chỉ chép `min(bytesAvailable, bufferSize)` byte, rồi `ReleaseBuffer(numFramesAvailable)` cho cả gói. Phần dư bị bỏ, phía C# không hề biết.
-- **Vị trí**: `TqkLibrary.AudioCapture.Native/AudioCapture.cpp:249-266`.
-- **Vì sao**: người gọi `Stream.Read` với `count` nhỏ (vd 1024 byte) sẽ nhận âm thanh bị cắt và rè. Cần giữ phần dư lại trong context, hoặc chỉ release đủ số frame đã chép.
-- **Ngày ghi**: 2026-11-30.
-
 ### [Cao] `AudioCaptureStream.Read` trả 0 khi chưa có gói, trái quy ước `Stream` (0 = hết luồng)
 
 - **Vấn đề**: native trả 0 khi `GetNextPacketSize` bằng 0 (chưa có dữ liệu), và `Read` trả thẳng con số đó.

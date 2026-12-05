@@ -12,6 +12,11 @@ struct CaptureContext {
     WAVEFORMATEX* pFormat = nullptr;
     UINT32 frameCount = 0;
     bool isCapturing = false;
+    // Bytes of the last WASAPI packet that did not fit into the caller's buffer.
+    // IAudioCaptureClient::ReleaseBuffer only accepts the whole packet or 0 frames,
+    // so the remainder is kept here and returned first by the next Capture_Read.
+    std::vector<BYTE> pending;
+    size_t pendingOffset = 0;
 
     ~CaptureContext() {
         if (pFormat) CoTaskMemFree(pFormat);

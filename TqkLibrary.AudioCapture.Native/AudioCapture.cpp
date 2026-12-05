@@ -231,9 +231,25 @@ bool Capture_GetFormat(void* ctx, unsigned int* formatTag, unsigned int* channel
 }
 
 int Capture_Read(void* ctx, unsigned char* buffer, int bufferSize) {
-	if (!ctx || !buffer)
+	if (!ctx || !buffer || bufferSize <= 0)
 		return 0;
 	auto c = static_cast<CaptureContext*>(ctx);
+
+	// Return leftover bytes of the previous packet first
+	if (c->pendingOffset < c->pending.size())
+	{
+		size_t remain = c->pending.size() - c->pendingOffset;
+		int bytesToCopy = (remain < (size_t)bufferSize) ? (int)remain : bufferSize;
+		memcpy(buffer, c->pending.data() + c->pendingOffset, bytesToCopy);
+		c->pendingOffset += bytesToCopy;
+		if (c->pendingOffset >= c->pending.size())
+		{
+			c->pending.clear();
+			c->pendingOffset = 0;
+		}
+		return bytesToCopy;
+	}
+
 	if (!c->isCapturing)
 		return 0;
 
@@ -252,8 +268,9 @@ int Capture_Read(void* ctx, unsigned char* buffer, int bufferSize) {
 
 	int bytesAvailable = numFramesAvailable * c->pFormat->nBlockAlign;
 	int bytesToCopy = (bytesAvailable < bufferSize) ? bytesAvailable : bufferSize;
+	bool silent = (flags & AUDCLNT_BUFFERFLAGS_SILENT) || (flags & AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY);
 
-	if ((flags & AUDCLNT_BUFFERFLAGS_SILENT) || (flags & AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY))
+	if (silent)
 	{
 		// Silent or discontinuity -> return silence to avoid noise
 		memset(buffer, 0, bytesToCopy);
@@ -261,6 +278,17 @@ int Capture_Read(void* ctx, unsigned char* buffer, int bufferSize) {
 	else
 	{
 		memcpy(buffer, pData, bytesToCopy);
+	}
+
+	// ReleaseBuffer must release the whole packet, so keep the remainder for the next call
+	if (bytesToCopy < bytesAvailable)
+	{
+		size_t remain = (size_t)(bytesAvailable - bytesToCopy);
+		if (silent)
+			c->pending.assign(remain, 0);
+		else
+			c->pending.assign(pData + bytesToCopy, pData + bytesAvailable);
+		c->pendingOffset = 0;
 	}
 
 	c->pCaptureClient->ReleaseBuffer(numFramesAvailable);
