@@ -14,6 +14,7 @@ namespace TqkLibrary.AudioCapture.Native
         [DllImport(_dllName, CallingConvention = CallingConvention.Cdecl)]
         internal static extern bool Capture_GetFormat(IntPtr ctx, out uint formatTag, out uint channels, out uint sampleRate, out uint bitsPerSample);
 
+        /// <returns>Bytes copied, 0 when no packet is available yet, -1 when capture has stopped or the device failed.</returns>
         [DllImport(_dllName, CallingConvention = CallingConvention.Cdecl)]
         internal static extern int Capture_Read(IntPtr ctx, [Out] byte[] buffer, int bufferSize);
 

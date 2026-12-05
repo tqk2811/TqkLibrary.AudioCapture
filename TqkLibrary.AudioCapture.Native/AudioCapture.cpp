@@ -230,8 +230,12 @@ bool Capture_GetFormat(void* ctx, unsigned int* formatTag, unsigned int* channel
 	return true;
 }
 
+// Returns the number of bytes copied, 0 when no packet is available yet,
+// or -1 when capture has stopped (and no buffered bytes remain) or the device failed.
 int Capture_Read(void* ctx, unsigned char* buffer, int bufferSize) {
-	if (!ctx || !buffer || bufferSize <= 0)
+	if (!ctx || !buffer)
+		return -1;
+	if (bufferSize <= 0)
 		return 0;
 	auto c = static_cast<CaptureContext*>(ctx);
 
@@ -251,11 +255,13 @@ int Capture_Read(void* ctx, unsigned char* buffer, int bufferSize) {
 	}
 
 	if (!c->isCapturing)
-		return 0;
+		return -1;
 
 	UINT32 nextPacketSize = 0;
 	HRESULT hr = c->pCaptureClient->GetNextPacketSize(&nextPacketSize);
-	if (FAILED(hr) || nextPacketSize == 0)
+	if (FAILED(hr))
+		return -1;
+	if (nextPacketSize == 0)
 		return 0;
 
 	BYTE* pData = nullptr;
@@ -264,7 +270,13 @@ int Capture_Read(void* ctx, unsigned char* buffer, int bufferSize) {
 
 	hr = c->pCaptureClient->GetBuffer(&pData, &numFramesAvailable, &flags, NULL, NULL);
 	if (FAILED(hr))
+		return -1;
+	if (hr == AUDCLNT_S_BUFFER_EMPTY || numFramesAvailable == 0)
+	{
+		if (hr != AUDCLNT_S_BUFFER_EMPTY)
+			c->pCaptureClient->ReleaseBuffer(0);
 		return 0;
+	}
 
 	int bytesAvailable = numFramesAvailable * c->pFormat->nBlockAlign;
 	int bytesToCopy = (bytesAvailable < bufferSize) ? bytesAvailable : bufferSize;

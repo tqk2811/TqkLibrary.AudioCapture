@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using TqkLibrary.AudioCapture.Enums;
 using TqkLibrary.AudioCapture.Models;
 using TqkLibrary.AudioCapture.Native;
@@ -43,26 +45,68 @@ namespace TqkLibrary.AudioCapture.Streams
         public override long Length => throw new NotSupportedException();
         public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
 
+        /// <summary>
+        /// Poll interval used while waiting for the next WASAPI packet.
+        /// </summary>
+        private const int _pollIntervalMs = 1;
+
+        /// <summary>
+        /// Reads captured audio bytes. Blocks until at least one byte is available.
+        /// Returns 0 only when capture has stopped (stream disposed or device lost), following the <see cref="Stream"/> end-of-stream convention.
+        /// </summary>
         public override int Read(byte[] buffer, int offset, int count)
+        {
+            ValidateReadArgs(buffer, offset, count);
+            if (count == 0) return 0;
+
+            byte[] target = offset == 0 ? buffer : new byte[count];
+            while (true)
+            {
+                int read = TryReadNative(target, count);
+                if (read != 0) return CompleteRead(read, target, buffer, offset);
+                Thread.Sleep(_pollIntervalMs);
+            }
+        }
+
+        /// <summary>
+        /// Asynchronously reads captured audio bytes. Completes when at least one byte is available.
+        /// Returns 0 only when capture has stopped (stream disposed or device lost).
+        /// </summary>
+        public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+        {
+            ValidateReadArgs(buffer, offset, count);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (count == 0) return 0;
+
+            byte[] target = offset == 0 ? buffer : new byte[count];
+            while (true)
+            {
+                int read = TryReadNative(target, count);
+                if (read != 0) return CompleteRead(read, target, buffer, offset);
+                await Task.Delay(_pollIntervalMs, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        private void ValidateReadArgs(byte[] buffer, int offset, int count)
         {
             if (_ptrContext == IntPtr.Zero) throw new ObjectDisposedException(nameof(AudioCaptureStream));
             if (buffer == null) throw new ArgumentNullException(nameof(buffer));
             if (offset < 0 || count < 0 || offset + count > buffer.Length) throw new ArgumentOutOfRangeException();
+        }
 
-            if (offset == 0)
-            {
-                return NativeMethods.Capture_Read(_ptrContext, buffer, count);
-            }
-            else
-            {
-                byte[] temp = new byte[count];
-                int read = NativeMethods.Capture_Read(_ptrContext, temp, count);
-                if (read > 0)
-                {
-                    Buffer.BlockCopy(temp, 0, buffer, offset, read);
-                }
-                return read;
-            }
+        /// <returns>Bytes read (&gt; 0), 0 when no data yet, -1 when capture ended.</returns>
+        private int TryReadNative(byte[] target, int count)
+        {
+            IntPtr ctx = _ptrContext;
+            if (ctx == IntPtr.Zero) return -1;
+            return NativeMethods.Capture_Read(ctx, target, count);
+        }
+
+        private static int CompleteRead(int read, byte[] target, byte[] buffer, int offset)
+        {
+            if (read < 0) return 0;
+            if (!ReferenceEquals(target, buffer)) Buffer.BlockCopy(target, 0, buffer, offset, read);
+            return read;
         }
 
         public override void Flush() { }

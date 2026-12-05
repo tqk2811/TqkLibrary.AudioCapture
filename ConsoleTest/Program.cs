@@ -152,7 +152,7 @@ namespace ConsoleTest
                     {
                         while (!cts.IsCancellationRequested && stream.CanRead)
                         {
-                            int read = stream.Read(buffer, 0, buffer.Length);
+                            int read = await stream.ReadAsync(buffer, 0, buffer.Length, cts.Token);
                             if (read > 0)
                             {
                                 QueueResult queueResult;
@@ -174,7 +174,7 @@ namespace ConsoleTest
                             }
                             else
                             {
-                                await Task.Delay(10, cts.Token);
+                                break; // 0 = capture ended
                             }
                         }
                         sourceVoice.QueueFrame(Array.Empty<byte>(), true);

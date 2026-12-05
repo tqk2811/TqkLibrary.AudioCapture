@@ -2,13 +2,6 @@
 
 Mục `[Cao]` xếp đầu. Xử lý xong mục nào thì xoá mục đó trong cùng commit với bản sửa.
 
-### [Cao] `AudioCaptureStream.Read` trả 0 khi chưa có gói, trái quy ước `Stream` (0 = hết luồng)
-
-- **Vấn đề**: native trả 0 khi `GetNextPacketSize` bằng 0 (chưa có dữ liệu), và `Read` trả thẳng con số đó.
-- **Vị trí**: `TqkLibrary.AudioCapture.Native/AudioCapture.cpp:240-243`, `TqkLibrary.AudioCapture/Streams/AudioCaptureStream.cs:46-66`.
-- **Vì sao**: `Stream.CopyTo`/`CopyToAsync`, `StreamReader` và mọi consumer chuẩn hiểu 0 là EOF nên dừng ngay ở lần đọc đầu tiên. Người dùng phải tự viết vòng poll và không phân biệt được "chưa có dữ liệu" với "đã dừng". Nên chặn (chờ event `AUDCLNT_STREAMFLAGS_EVENTCALLBACK` hoặc sleep ngắn) cho tới khi có dữ liệu, chỉ trả 0 khi đã dừng/dispose.
-- **Ngày ghi**: 2026-11-30.
-
 ### [Vừa] Kiểu trả về `bool` của C++ marshal sai sang C#
 
 - **Vấn đề**: các hàm native trả `bool` C++ (1 byte, nằm ở `AL`), nhưng `DllImport` mặc định marshal `bool` là `BOOL` Win32 4 byte (đọc cả `EAX`). Ba byte trên có thể là rác nên có lúc `false` thành `true`.
