@@ -12,6 +12,7 @@ namespace TqkLibrary.AudioCapture.Native
         internal static extern IntPtr Capture_StartProcess(int processId, int formatTag, int channels, int sampleRate, int bitsPerSample);
 
         [DllImport(_dllName, CallingConvention = CallingConvention.Cdecl)]
+        [return: MarshalAs(UnmanagedType.I1)]
         internal static extern bool Capture_GetFormat(IntPtr ctx, out uint formatTag, out uint channels, out uint sampleRate, out uint bitsPerSample);
 
         /// <returns>Bytes copied, 0 when no packet is available yet, -1 when capture has stopped, or the failing HRESULT (negative, never -1) on a device error.</returns>

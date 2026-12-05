@@ -2,13 +2,6 @@
 
 Mục `[Cao]` xếp đầu. Xử lý xong mục nào thì xoá mục đó trong cùng commit với bản sửa.
 
-### [Vừa] Kiểu trả về `bool` của C++ marshal sai sang C#
-
-- **Vấn đề**: các hàm native trả `bool` C++ (1 byte, nằm ở `AL`), nhưng `DllImport` mặc định marshal `bool` là `BOOL` Win32 4 byte (đọc cả `EAX`). Ba byte trên có thể là rác nên có lúc `false` thành `true`.
-- **Vị trí**: `TqkLibrary.AudioCapture/Native/NativeMethods.Capture.cs:15`, `TqkLibrary.AudioCapture/Native/NativeMethods.Endpoints.cs:17,20`, `TqkLibrary.AudioCapture/Native/NativeMethods.Sessions.cs:15,18`; khai báo native ở `TqkLibrary.AudioCapture.Native/AudioCapture.h:24`.
-- **Vì sao**: `Capture_GetFormat` trả sai thì đọc các giá trị `out` chưa gán; hàm `Get*Id/Name` trả sai thì đọc buffer cũ của phần tử trước. Sửa bằng `[return: MarshalAs(UnmanagedType.I1)]` hoặc đổi native sang `BOOL`.
-- **Ngày ghi**: 2026-11-30.
-
 ### [Vừa] `AudioCaptureStream` không có finalizer
 
 - **Vấn đề**: stream giữ `IntPtr` native nhưng không có finalizer hay `SafeHandle`, nên quên `Dispose` là rò `IAudioClient` (và capture vẫn chạy). Lớp `BaseAudioNative` có finalizer nhưng không được lớp nào dùng. (Phần đua Dispose/Read đã sửa bằng lock.)

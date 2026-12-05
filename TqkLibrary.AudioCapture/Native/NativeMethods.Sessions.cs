@@ -12,9 +12,11 @@ namespace TqkLibrary.AudioCapture.Native
         internal static extern int EnumSessions_GetCount(IntPtr ctx);
 
         [DllImport(_dllName, CharSet = CharSet.Unicode, CallingConvention = CallingConvention.Cdecl)]
+        [return: MarshalAs(UnmanagedType.I1)]
         internal static extern bool EnumSessions_GetSessionId(IntPtr ctx, int idx, [Out] char[] buf, int bufLen);
 
         [DllImport(_dllName, CharSet = CharSet.Unicode, CallingConvention = CallingConvention.Cdecl)]
+        [return: MarshalAs(UnmanagedType.I1)]
         internal static extern bool EnumSessions_GetDisplayName(IntPtr ctx, int idx, [Out] char[] buf, int bufLen);
 
         [DllImport(_dllName, CallingConvention = CallingConvention.Cdecl)]
