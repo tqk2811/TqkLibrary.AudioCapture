@@ -16,6 +16,13 @@ Mục `[Cao]` xếp đầu. Xử lý xong mục nào thì xoá mục đó trong 
 - **Vì sao**: rò tài nguyên native và capture chạy ngầm khi caller quên `Dispose`. Nên thêm finalizer/`SafeHandle`, và xoá/dùng lại `BaseAudioNative`.
 - **Ngày ghi**: 2026-11-30.
 
+### [Thấp] Đọc bằng polling thay vì event-driven
+
+- **Vấn đề**: `AudioCaptureStream.Read/ReadAsync` poll `Capture_Read` bằng `Thread.Sleep(1)`/`Task.Delay(1)` (thực tế ~15.6ms mỗi lần), tốn CPU wakeup và phải bù bằng buffer WASAPI 200ms.
+- **Vị trí**: `TqkLibrary.AudioCapture/Streams/AudioCaptureStream.cs:81,101`, `TqkLibrary.AudioCapture.Native/AudioCapture.cpp:111,188`.
+- **Vì sao**: nên chuyển sang `AUDCLNT_STREAMFLAGS_EVENTCALLBACK` + `IAudioClient::SetEventHandle` để chờ event thay vì poll. Lưu ý: loopback (`AUDCLNT_STREAMFLAGS_LOOPBACK`) kèm event callback chỉ được hỗ trợ từ Windows 10 1703; bản cũ hơn phải giữ polling làm đường dự phòng.
+- **Ngày ghi**: 2026-12-06.
+
 ### [Thấp] `CoInitializeEx` mỗi lần gọi mà không `CoUninitialize`
 
 - **Vấn đề**: `EnsureCoInitialized` được gọi ở đầu mọi hàm Create/Start, nhưng không có lần `CoUninitialize` tương ứng (`CoUninitializeIfStarted` không được dùng).
