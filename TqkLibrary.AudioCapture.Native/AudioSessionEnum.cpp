@@ -45,7 +45,7 @@ void* EnumSessions_Create(const wchar_t* deviceId) {
                 }
 
                 LPWSTR pwszDisplayName = NULL;
-                if (SUCCEEDED(pControl2->GetDisplayName(&pwszDisplayName)) && pwszDisplayName && *pwszDisplayName) {
+                if (SUCCEEDED(pControl2->GetDisplayName(&pwszDisplayName)) && pwszDisplayName) {
                     info.displayName = pwszDisplayName;
                     CoTaskMemFree(pwszDisplayName);
                 }

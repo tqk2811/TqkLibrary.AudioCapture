@@ -23,13 +23,6 @@ Mục `[Cao]` xếp đầu. Xử lý xong mục nào thì xoá mục đó trong 
 - **Vì sao**: số lần init của COM trên thread cứ tăng mãi; đồng thời thread của caller bị âm thầm biến thành MTA, có thể làm hỏng code COM STA mà caller định khởi tạo sau đó.
 - **Ngày ghi**: 2026-11-30.
 
-### [Thấp] Rò chuỗi `GetDisplayName` khi chuỗi rỗng
-
-- **Vấn đề**: `CoTaskMemFree(pwszDisplayName)` chỉ được gọi khi chuỗi khác rỗng; với chuỗi rỗng (thường gặp) thì bộ nhớ đã cấp không được giải phóng.
-- **Vị trí**: `TqkLibrary.AudioCapture.Native/AudioSessionEnum.cpp:48-51`.
-- **Vì sao**: mỗi lần liệt kê session lại rò một ít bộ nhớ.
-- **Ngày ghi**: 2026-11-30.
-
 ### [Thấp] Chưa có test tự động
 
 - **Vấn đề**: repo chỉ có `ConsoleTest` tương tác bằng menu, không có project test.
