@@ -231,7 +231,8 @@ bool Capture_GetFormat(void* ctx, unsigned int* formatTag, unsigned int* channel
 }
 
 // Returns the number of bytes copied, 0 when no packet is available yet,
-// or -1 when capture has stopped (and no buffered bytes remain) or the device failed.
+// -1 when capture has stopped (and no buffered bytes remain),
+// or the failing HRESULT (negative, never -1) when WASAPI reports an error such as AUDCLNT_E_DEVICE_INVALIDATED.
 int Capture_Read(void* ctx, unsigned char* buffer, int bufferSize) {
 	if (!ctx || !buffer)
 		return -1;
@@ -260,7 +261,7 @@ int Capture_Read(void* ctx, unsigned char* buffer, int bufferSize) {
 	UINT32 nextPacketSize = 0;
 	HRESULT hr = c->pCaptureClient->GetNextPacketSize(&nextPacketSize);
 	if (FAILED(hr))
-		return -1;
+		return (int)hr;
 	if (nextPacketSize == 0)
 		return 0;
 
@@ -270,7 +271,7 @@ int Capture_Read(void* ctx, unsigned char* buffer, int bufferSize) {
 
 	hr = c->pCaptureClient->GetBuffer(&pData, &numFramesAvailable, &flags, NULL, NULL);
 	if (FAILED(hr))
-		return -1;
+		return (int)hr;
 	if (hr == AUDCLNT_S_BUFFER_EMPTY || numFramesAvailable == 0)
 	{
 		if (hr != AUDCLNT_S_BUFFER_EMPTY)

@@ -59,9 +59,15 @@ namespace TqkLibrary.AudioCapture.Streams
         private const int _pollIntervalMs = 1;
 
         /// <summary>
-        /// Reads captured audio bytes. Blocks until at least one byte is available.
-        /// Returns 0 only when capture has stopped (stream disposed or device lost, including a Dispose from another thread while waiting), following the <see cref="Stream"/> end-of-stream convention.
+        /// Native Capture_Read result meaning capture stopped normally (not a device error).
         /// </summary>
+        private const int _captureEnded = -1;
+
+        /// <summary>
+        /// Reads captured audio bytes. Blocks until at least one byte is available.
+        /// Returns 0 only when capture has stopped (stream disposed, including a Dispose from another thread while waiting), following the <see cref="Stream"/> end-of-stream convention.
+        /// </summary>
+        /// <exception cref="IOException">The capture device failed (e.g. it was unplugged or invalidated); <see cref="Exception.HResult"/> carries the WASAPI HRESULT.</exception>
         public override int Read(byte[] buffer, int offset, int count)
         {
             ValidateReadArgs(buffer, offset, count);
@@ -78,8 +84,9 @@ namespace TqkLibrary.AudioCapture.Streams
 
         /// <summary>
         /// Asynchronously reads captured audio bytes. Completes when at least one byte is available.
-        /// Returns 0 only when capture has stopped (stream disposed or device lost).
+        /// Returns 0 only when capture has stopped (stream disposed).
         /// </summary>
+        /// <exception cref="IOException">The capture device failed; <see cref="Exception.HResult"/> carries the WASAPI HRESULT.</exception>
         public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
         {
             ValidateReadArgs(buffer, offset, count);
@@ -102,22 +109,23 @@ namespace TqkLibrary.AudioCapture.Streams
             if (offset < 0 || count < 0 || offset + count > buffer.Length) throw new ArgumentOutOfRangeException();
         }
 
-        /// <returns>Bytes read (&gt; 0), 0 when no data yet, -1 when capture ended.</returns>
+        /// <returns>Bytes read (&gt; 0), 0 when no data yet, -1 when capture ended, another negative value is a device HRESULT.</returns>
         private int TryReadNative(byte[] target, int count)
         {
-            if (_disposed) return -1;
+            if (_disposed) return _captureEnded;
             // Capture_Read never blocks, so the lock is held only briefly; the poll wait happens outside it.
             lock (_lock)
             {
                 IntPtr ctx = _ptrContext;
-                if (_disposed || ctx == IntPtr.Zero) return -1;
+                if (_disposed || ctx == IntPtr.Zero) return _captureEnded;
                 return NativeMethods.Capture_Read(ctx, target, count);
             }
         }
 
         private static int CompleteRead(int read, byte[] target, byte[] buffer, int offset)
         {
-            if (read < 0) return 0;
+            if (read == _captureEnded) return 0;
+            if (read < 0) throw new IOException($"Audio capture device failed (HRESULT 0x{read:X8}).", read);
             if (!ReferenceEquals(target, buffer)) Buffer.BlockCopy(target, 0, buffer, offset, read);
             return read;
         }
