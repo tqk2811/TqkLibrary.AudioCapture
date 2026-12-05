@@ -280,11 +280,12 @@ int Capture_Read(void* ctx, unsigned char* buffer, int bufferSize) {
 
 	int bytesAvailable = numFramesAvailable * c->pFormat->nBlockAlign;
 	int bytesToCopy = (bytesAvailable < bufferSize) ? bytesAvailable : bufferSize;
-	bool silent = (flags & AUDCLNT_BUFFERFLAGS_SILENT) || (flags & AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY);
+	// Only SILENT packets must be replaced by zeros; DATA_DISCONTINUITY packets still carry valid audio.
+	bool silent = (flags & AUDCLNT_BUFFERFLAGS_SILENT) != 0;
 
 	if (silent)
 	{
-		// Silent or discontinuity -> return silence to avoid noise
+		// Silent packet -> its buffer content is undefined, return silence
 		memset(buffer, 0, bytesToCopy);
 	}
 	else

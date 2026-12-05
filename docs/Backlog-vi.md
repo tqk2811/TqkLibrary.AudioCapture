@@ -16,13 +16,6 @@ Mục `[Cao]` xếp đầu. Xử lý xong mục nào thì xoá mục đó trong 
 - **Vì sao**: rò tài nguyên native và capture chạy ngầm khi caller quên `Dispose`. Nên thêm finalizer/`SafeHandle`, và xoá/dùng lại `BaseAudioNative`.
 - **Ngày ghi**: 2026-11-30.
 
-### [Vừa] Gói có cờ `DATA_DISCONTINUITY` bị ghi đè bằng im lặng
-
-- **Vấn đề**: `Capture_Read` zero-fill khi có `AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY`, dù theo tài liệu WASAPI gói đó vẫn chứa dữ liệu hợp lệ. Chỉ cờ `AUDCLNT_BUFFERFLAGS_SILENT` mới cần thay bằng im lặng.
-- **Vị trí**: `TqkLibrary.AudioCapture.Native/AudioCapture.cpp:256-260`.
-- **Vì sao**: sau mỗi lần glitch là mất thêm một gói audio thật.
-- **Ngày ghi**: 2026-11-30.
-
 ### [Thấp] `CoInitializeEx` mỗi lần gọi mà không `CoUninitialize`
 
 - **Vấn đề**: `EnsureCoInitialized` được gọi ở đầu mọi hàm Create/Start, nhưng không có lần `CoUninitialize` tương ứng (`CoUninitializeIfStarted` không được dùng).
