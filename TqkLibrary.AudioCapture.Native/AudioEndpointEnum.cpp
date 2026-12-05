@@ -39,7 +39,9 @@ void* EnumEndpoints_Create(int dataFlow) {
                 PROPVARIANT varName;
                 PropVariantInit(&varName);
                 if (SUCCEEDED(pProps->GetValue(PKEY_Device_FriendlyName, &varName))) {
-                    info.friendlyName = varName.pwszVal;
+                    // VT_EMPTY (property missing) leaves pwszVal null; assigning null to std::wstring is undefined behavior.
+                    if (varName.vt == VT_LPWSTR && varName.pwszVal)
+                        info.friendlyName = varName.pwszVal;
                     PropVariantClear(&varName);
                 }
             }
